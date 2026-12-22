@@ -17,25 +17,31 @@ function highlight(text, marks) {
   return parts;
 }
 
+// The coloured edge shows the most serious issue: conflict, then incomplete, duplicate, vague.
+const ORDER = ["conflict", "incomplete", "duplicate", "vague"];
+
 export default function RequirementCard({ req }) {
   const types = [...new Set(req.issues.map((i) => i.type))];
+  const main = ORDER.find((t) => types.includes(t));
   return (
-    <article className="card">
+    <article className={`card req ${main ? `sev-${main}` : ""}`}>
       <div className="card-head">
         <span className="rid">{req.id}</span>
         <span className="src">{req.source}</span>
+        {types.length === 0 && <span className="pill pill-clean">No issues</span>}
         {types.map((t) => (
           <span key={t} className={`pill pill-${t}`}>
             {t}
           </span>
         ))}
       </div>
-      <p>{highlight(req.text, req.marks)}</p>
+      <p className="req-text">{highlight(req.text, req.marks)}</p>
       {req.issues.length > 0 && (
-        <ul>
+        <ul className="issues">
           {req.issues.map((i, k) => (
             <li key={k}>
-              <span className={`pill pill-${i.type}`}>{i.type}</span> {i.message}
+              <span className={`pill pill-${i.type}`}>{i.type}</span>
+              <span>{i.message}</span>
             </li>
           ))}
         </ul>

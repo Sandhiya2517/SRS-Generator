@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { addGap, approveAll, exportUrl, finalizeSrs, getDraft, reviewReq, verifySrs } from "./api";
+import { Icon, Loading, Notice, PageHeader } from "./Layout";
 
 export default function Srs({ projectId, onBack, onChanges }) {
   const [draft, setDraft] = useState(null);
@@ -55,7 +56,9 @@ export default function Srs({ projectId, onBack, onChanges }) {
     run(() => approveAll(projectId));
   }
 
-  if (!draft) return <p>{error || "Loading draft..."}</p>;
+  if (!draft) {
+    return error ? <Notice tone="error" icon="alert">{error}</Notice> : <Loading text="Loading draft..." />;
+  }
 
   const { counts, items, missing, finalized } = draft;
   const locked = Boolean(finalized);
@@ -63,40 +66,50 @@ export default function Srs({ projectId, onBack, onChanges }) {
   const flagged = items.filter((r) => r.status !== "rejected" && r.issues.length > 0).length;
   const flaggedPending = items.filter((r) => r.status === "pending" && r.issues.length > 0);
 
+  const badge = locked ? (
+    verified ? <span className="pill pill-final">Final</span> : <span className="pill pill-pending">Pending verification</span>
+  ) : null;
+
   return (
     <div>
-      <button className="link" onClick={onBack}>&larr; Back</button>
-      <h2>
-        Step 3: SRS {locked ? `v${finalized.version}` : "draft"}{" "}
-        {locked &&
-          (verified ? (
-            <span className="pill pill-final">FINAL</span>
-          ) : (
-            <span className="pill pill-pending">PENDING VERIFICATION</span>
-          ))}
-      </h2>
-      {error && <p className="error">{error}</p>}
+      <PageHeader
+        step={3}
+        title={`SRS ${locked ? `v${finalized.version}` : "draft"}`}
+        badge={badge}
+        subtitle={
+          locked
+            ? "This version is locked. New changes come in as a new version from Step 4."
+            : "Approve, edit or reject every requirement. When none is pending, create SRS v1.0 for the project manager."
+        }
+        onBack={onBack}
+        backLabel="Back to analysis"
+      />
+
+      {error && <Notice tone="error" icon="alert">{error}</Notice>}
 
       <div className="stats">
-        <div><b>{counts.approved}</b> approved</div>
-        <div><b>{counts.pending}</b> pending</div>
-        <div><b>{counts.rejected}</b> rejected</div>
+        <div className="stat tone-good"><b>{counts.approved}</b><span>approved</span></div>
+        <div className="stat tone-idle"><b>{counts.pending}</b><span>pending</span></div>
+        <div className="stat tone-incomplete"><b>{counts.rejected}</b><span>rejected</span></div>
+        <div className="stat tone-vague"><b>{flagged}</b><span>flagged</span></div>
       </div>
 
       {!locked && flagged > 0 && (
-        <p className="error">
-          {flagged} requirement(s) are flagged (skipped in the chat or still have open issues). Edit or reject
-          them, or confirm twice to approve them as they are.
-        </p>
+        <div style={{ marginTop: 16 }}>
+          <Notice tone="warn" icon="alert">
+            {flagged} requirement(s) are flagged (skipped in the chat or still have open issues). Edit or reject them,
+            or confirm twice to approve them as they are.
+          </Notice>
+        </div>
       )}
 
       {!locked && (
-        <div className="reply">
-          <button onClick={() => approveEverything(flaggedPending)} disabled={counts.pending === 0}>
-            Approve all pending
+        <div className="actions-bar">
+          <button className="btn" onClick={() => approveEverything(flaggedPending)} disabled={counts.pending === 0}>
+            <Icon name="check" size={17} /> Approve all pending
           </button>
           <button
-            className="primary"
+            className="btn btn-primary"
             disabled={counts.pending > 0 || counts.approved === 0}
             onClick={() => {
               if (
@@ -113,20 +126,31 @@ export default function Srs({ projectId, onBack, onChanges }) {
       )}
 
       {locked && (
-        <div className="card">
+        <div className="card verify" style={{ marginTop: 16 }}>
           {verified ? (
-            <p>
-              Verified by <b>{finalized.verified_by}</b> on {finalized.verified_at}.{" "}
-              <a href={exportUrl(projectId)}>Download DOCX</a>
-            </p>
+            <div className="verified-line">
+              <span className="tick"><Icon name="check" size={18} /></span>
+              <p>
+                Verified by <b>{finalized.verified_by}</b> on {finalized.verified_at}.
+              </p>
+              <a className="btn btn-sm" href={exportUrl(projectId)} style={{ marginLeft: "auto" }}>
+                <Icon name="download" size={15} /> Download DOCX
+              </a>
+            </div>
           ) : (
             <>
-              <p>v{finalized.version} was created on {finalized.date} and is not final yet.</p>
-              <ol>
+              <h3 className="card-title" style={{ marginBottom: 0 }}>
+                v{finalized.version} was created on {finalized.date} and is not final yet
+              </h3>
+              <ol className="verify-steps">
                 <li>
-                  <a href={exportUrl(projectId)}>Download DOCX</a> and send it to the project manager.
+                  <span>
+                    <a href={exportUrl(projectId)}>Download DOCX</a> and send it to the project manager.
+                  </span>
                 </li>
-                <li>When the project manager approves it, enter their name and confirm below.</li>
+                <li>
+                  <span>When the project manager approves it, enter their name and confirm below.</span>
+                </li>
               </ol>
               <div className="reply">
                 <input
@@ -135,7 +159,7 @@ export default function Srs({ projectId, onBack, onChanges }) {
                   onChange={(e) => setPm(e.target.value)}
                 />
                 <button
-                  className="primary"
+                  className="btn btn-primary"
                   disabled={!pm.trim()}
                   onClick={() => run(() => verifySrs(projectId, pm))}
                 >
@@ -144,74 +168,107 @@ export default function Srs({ projectId, onBack, onChanges }) {
               </div>
             </>
           )}
-          <div className="reply">
-            <button className="primary" onClick={onChanges}>
-              Upload meeting / email changes
+          <div className="reply" style={{ marginTop: 16, paddingTop: 14, borderTop: "1px solid var(--line)" }}>
+            <button className="btn btn-primary" onClick={onChanges}>
+              <Icon name="layers" size={17} /> Upload meeting / email changes
             </button>
           </div>
         </div>
       )}
 
-      {["FR", "NFR"].map((kind) => (
-        <section key={kind}>
-          <h3>{kind === "FR" ? "Functional requirements" : "Non-functional requirements"}</h3>
-          {items.filter((r) => r.type === kind).map((r) => (
-            <div key={r.id} className={`card st-${r.status}`}>
-              <div className="card-head">
-                <span className="rid">{r.status === "rejected" ? "-" : r.code}</span>
-                <span className="src">{r.source}</span>
-                <span className={`pill pill-${r.status}`}>{r.status}</span>
-                {r.issues.map((i, n) => (
-                  <span key={n} className={`pill pill-${i.type}`} title={i.message}>{i.type}</span>
-                ))}
-              </div>
-
-              {!locked && r.status !== "rejected" && r.issues.length > 0 && (
-                <p className="error">
-                  FLAGGED: {r.issues.map((i) => i.message).join(" ")}
-                </p>
-              )}
-
-              {editing?.id === r.id ? (
-                <div className="reply">
-                  <input value={editing.text} onChange={(e) => setEditing({ id: r.id, text: e.target.value })} />
-                  <button
-                    className="primary"
-                    onClick={async () => {
-                      await run(() => reviewReq(projectId, r.id, "edit", editing.text));
-                      setEditing(null);
-                    }}
-                  >
-                    Save
-                  </button>
-                  <button onClick={() => setEditing(null)}>Cancel</button>
-                </div>
-              ) : (
-                <p className={r.status === "rejected" ? "struck" : ""}>{r.text}</p>
-              )}
-
-              {!locked && editing?.id !== r.id && (
-                <div className="reply">
-                  {r.status !== "approved" && <button onClick={() => approveOne(r)}>Approve</button>}
-                  {r.status !== "rejected" && <button onClick={() => run(() => reviewReq(projectId, r.id, "reject"))}>Reject</button>}
-                  {r.status !== "pending" && <button onClick={() => run(() => reviewReq(projectId, r.id, "reset"))}>Undo</button>}
-                  <button onClick={() => setEditing({ id: r.id, text: r.text })}>Edit</button>
-                </div>
-              )}
+      {["FR", "NFR"].map((kind) => {
+        const list = items.filter((r) => r.type === kind);
+        return (
+          <section key={kind} className="section">
+            <div className="section-head">
+              <h2 className="section-title">
+                {kind === "FR" ? "Functional requirements" : "Non-functional requirements"}
+                <span className="count">{list.length}</span>
+              </h2>
             </div>
-          ))}
-        </section>
-      ))}
+            {list.map((r) => {
+              const open = r.status !== "rejected" && r.issues.length > 0;
+              return (
+                <div key={r.id} className={`card req sev-${open ? r.issues[0].type : r.status} st-${r.status}`}>
+                  <div className="card-head">
+                    <span className="rid">{r.status === "rejected" ? "-" : r.code}</span>
+                    <span className="src">{r.source}</span>
+                    <span className={`pill pill-${r.status}`}>{r.status}</span>
+                    {r.issues.map((i, n) => (
+                      <span key={n} className={`pill pill-${i.type}`} title={i.message}>{i.type}</span>
+                    ))}
+                  </div>
+
+                  {!locked && open && (
+                    <div className="flag-note">
+                      <Icon name="alert" size={16} />
+                      <span>Flagged: {r.issues.map((i) => i.message).join(" ")}</span>
+                    </div>
+                  )}
+
+                  {editing?.id === r.id ? (
+                    <div className="reply">
+                      <input value={editing.text} onChange={(e) => setEditing({ id: r.id, text: e.target.value })} />
+                      <button
+                        className="btn btn-primary btn-sm"
+                        onClick={async () => {
+                          await run(() => reviewReq(projectId, r.id, "edit", editing.text));
+                          setEditing(null);
+                        }}
+                      >
+                        Save
+                      </button>
+                      <button className="btn btn-ghost btn-sm" onClick={() => setEditing(null)}>Cancel</button>
+                    </div>
+                  ) : (
+                    <p className={`req-text ${r.status === "rejected" ? "struck" : ""}`}>{r.text}</p>
+                  )}
+
+                  {!locked && editing?.id !== r.id && (
+                    <div className="card-foot">
+                      {r.status !== "approved" && (
+                        <button className="btn btn-sm" onClick={() => approveOne(r)}>Approve</button>
+                      )}
+                      {r.status !== "rejected" && (
+                        <button className="btn btn-sm btn-danger" onClick={() => run(() => reviewReq(projectId, r.id, "reject"))}>
+                          Reject
+                        </button>
+                      )}
+                      {r.status !== "pending" && (
+                        <button className="btn btn-sm btn-ghost" onClick={() => run(() => reviewReq(projectId, r.id, "reset"))}>
+                          Undo
+                        </button>
+                      )}
+                      <button className="btn btn-sm btn-ghost spacer" onClick={() => setEditing({ id: r.id, text: r.text })}>
+                        Edit
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+            {list.length === 0 && <div className="card empty">No {kind} requirements.</div>}
+          </section>
+        );
+      })}
 
       {!locked && missing.length > 0 && (
-        <section>
-          <h3>Missing topics (optional)</h3>
+        <section className="section">
+          <div className="section-head">
+            <h2 className="section-title">
+              Missing topics <span className="count">{missing.length}</span>
+            </h2>
+          </div>
+          <p className="hint" style={{ marginBottom: 12 }}>Optional. Add a ready sentence to the SRS with one click.</p>
           {missing.map((m) => (
-            <div key={m.topic} className="card">
-              <b>{m.topic}</b>: {m.suggestion}
-              <div className="reply">
-                <button onClick={() => run(() => addGap(projectId, m.topic))}>Add to SRS</button>
-              </div>
+            <div key={m.topic} className="card gap">
+              <p>
+                <b>{m.topic}</b>
+                {m.suggestion}
+              </p>
+              <button className="btn btn-sm" onClick={() => run(() => addGap(projectId, m.topic))}>
+                <Icon name="plus" size={15} /> Add to SRS
+              </button>
             </div>
           ))}
         </section>

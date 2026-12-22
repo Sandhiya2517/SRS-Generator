@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
 import models
-from routes import analysis,brd,clarify,srs,changes
+from routes import analysis,brd,clarify,srs,changes,dashboard
 from db import Base, engine, get_db
 
 Base.metadata.create_all(bind=engine)
@@ -22,6 +22,7 @@ app.include_router(analysis.router)
 app.include_router(clarify.router)
 app.include_router(srs.router)
 app.include_router(changes.router)
+app.include_router(dashboard.router)
 
 @app.get("/health")
 def health():

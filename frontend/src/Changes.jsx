@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { analyzeChanges, applyChanges, exportUrl, getChanges, reviewChange, verifySrs } from "./api";
+import { Icon, Loading, Notice, PageHeader } from "./Layout";
 
 const LABEL = { modify: "Change", add: "New requirement", remove: "Remove" };
 const STATE = { final: "verified", pending_review: "pending PM verification", superseded: "superseded" };
 
-export default function Changes({ projectId, onBack }) {
+export default function Changes({ projectId, onBack, onDashboard }) {
   const [view, setView] = useState(null);
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
@@ -71,39 +72,59 @@ export default function Changes({ projectId, onBack }) {
   const val = (c) => edits[c.id] ?? { new_text: c.new_text, level: c.level };
   const setEdit = (c, patch) => setEdits({ ...edits, [c.id]: { ...val(c), ...patch } });
 
-  if (!view) return <p>{error || "Loading..."}</p>;
+  if (!view) {
+    return error ? <Notice tone="error" icon="alert">{error}</Notice> : <Loading text="Loading..." />;
+  }
 
   const verified = view.status === "final";
 
   return (
     <div>
-      <button className="link" onClick={onBack}>&larr; Back to SRS</button>
-      <h2>Step 4: Meeting / email changes</h2>
-      {error && <p className="error">{error}</p>}
-      {note && <p className="hint">{note}</p>}
+      <PageHeader
+        step={4}
+        title="Meeting and e-mail changes"
+        subtitle="Upload a Teams transcript or e-mail. Proposed changes appear below; only the ones you approve create a new SRS version."
+        onBack={onBack}
+        backLabel="Back to SRS"
+      >
+        <button className="btn" onClick={onDashboard}>
+          <Icon name="grid" size={17} /> Open dashboard
+        </button>
+      </PageHeader>
 
-      <div className="card">
+      {error && <Notice tone="error" icon="alert">{error}</Notice>}
+      {note && <Notice tone="hint" icon="info">{note}</Notice>}
+
+      <div className="card verify">
         <div className="card-head">
           <span className="rid">v{view.version}</span>
           <span className={`pill ${verified ? "pill-final" : "pill-pending"}`}>
-            {verified ? "VERIFIED" : "PENDING PM VERIFICATION"}
+            {verified ? "Verified" : "Pending PM verification"}
           </span>
         </div>
         {verified ? (
-          <p>
-            Verified by <b>{view.verified_by}</b> on {view.verified_at}. <a href={exportUrl(projectId)}>Download DOCX</a>
-          </p>
+          <div className="verified-line">
+            <span className="tick"><Icon name="check" size={18} /></span>
+            <p>
+              Verified by <b>{view.verified_by}</b> on {view.verified_at}.
+            </p>
+            <a className="btn btn-sm" href={exportUrl(projectId)} style={{ marginLeft: "auto" }}>
+              <Icon name="download" size={15} /> Download DOCX
+            </a>
+          </div>
         ) : (
           <>
-            <ol>
+            <ol className="verify-steps">
               <li>
-                <a href={exportUrl(projectId)}>Download DOCX</a> and send it to the project manager.
+                <span><a href={exportUrl(projectId)}>Download DOCX</a> and send it to the project manager.</span>
               </li>
-              <li>When the project manager approves it, enter their name and confirm.</li>
+              <li>
+                <span>When the project manager approves it, enter their name and confirm.</span>
+              </li>
             </ol>
             <div className="reply">
               <input placeholder="Project manager name" value={pm} onChange={(e) => setPm(e.target.value)} />
-              <button className="primary" disabled={busy || !pm.trim()} onClick={verify}>
+              <button className="btn btn-primary" disabled={busy || !pm.trim()} onClick={verify}>
                 Mark as verified
               </button>
             </div>
@@ -111,74 +132,88 @@ export default function Changes({ projectId, onBack }) {
         )}
       </div>
 
-      <h3>New meeting / email</h3>
-      <div className="card">
-        <div className="reply">
-          <input placeholder="Name, e.g. Day 2 meeting" value={name} onChange={(e) => setName(e.target.value)} />
-          <select value={kind} onChange={(e) => setKind(e.target.value)}>
-            <option value="meeting">Meeting transcript</option>
-            <option value="email">Email</option>
-          </select>
-          <input type="file" accept=".txt,.vtt,.eml,.md" onChange={onFile} />
+      <section className="section">
+        <div className="section-head"><h2 className="section-title">New meeting or e-mail</h2></div>
+        <div className="card">
+          <div className="reply" style={{ marginTop: 0 }}>
+            <input placeholder="Name, e.g. Day 2 meeting" value={name} onChange={(e) => setName(e.target.value)} />
+            <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Source type">
+              <option value="meeting">Meeting transcript</option>
+              <option value="email">Email</option>
+            </select>
+            <input type="file" accept=".txt,.vtt,.eml,.md" onChange={onFile} />
+          </div>
+          <textarea
+            placeholder="Paste the transcript or email text here, or choose a file above"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+          {!verified && (
+            <p className="hint" style={{ marginTop: 10 }}>
+              v{view.version} is not verified yet. If you apply new changes now, a newer version replaces it.
+            </p>
+          )}
+          <div className="reply">
+            <button className="btn btn-primary" disabled={busy || text.trim().length < 20} onClick={analyse}>
+              Analyse changes
+            </button>
+          </div>
         </div>
-        <textarea
-          placeholder="Paste the transcript or email text here, or choose a file above"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-        />
-        {!verified && (
-          <p className="hint">
-            v{view.version} is not verified yet. If you apply new changes now, a newer version replaces it.
-          </p>
-        )}
-        <div className="reply">
-          <button className="primary" disabled={busy || text.trim().length < 20} onClick={analyse}>
-            Analyse changes
-          </button>
-        </div>
-      </div>
+      </section>
 
       {view.items.length > 0 && (
-        <section>
-          <h3>Proposed changes</h3>
-          <div className="stats">
-            <div><b>{view.counts.approved}</b> approved</div>
-            <div><b>{view.counts.pending}</b> pending</div>
-            <div><b>{view.counts.rejected}</b> rejected</div>
-          </div>
-          <div className="reply">
+        <section className="section">
+          <div className="section-head">
+            <h2 className="section-title">
+              Proposed changes <span className="count">{view.items.length}</span>
+            </h2>
             <button
-              className="primary"
+              className="btn btn-primary"
               disabled={busy || view.counts.pending > 0 || view.counts.approved === 0}
               onClick={apply}
             >
               Apply changes{view.next_version ? ` as v${view.next_version}` : ""}
             </button>
           </div>
+          <div className="stats" style={{ marginBottom: 14 }}>
+            <div className="stat tone-good"><b>{view.counts.approved}</b><span>approved</span></div>
+            <div className="stat tone-idle"><b>{view.counts.pending}</b><span>pending</span></div>
+            <div className="stat tone-incomplete"><b>{view.counts.rejected}</b><span>rejected</span></div>
+          </div>
 
           {view.items.map((c) => {
             const v = val(c);
             const open = c.status === "pending";
             return (
-              <div key={c.id} className={`card st-${c.status}`}>
+              <div key={c.id} className={`card req sev-${c.status} st-${c.status}`}>
                 <div className="card-head">
                   <span className="rid">{LABEL[c.action]}</span>
                   <span className="src">{c.source}</span>
                   <span className={`pill pill-${c.status}`}>{c.status}</span>
                   <span className={`pill pill-${v.level}`}>{v.level}</span>
                 </div>
-                <p className="hint">&ldquo;{c.sentence}&rdquo;</p>
-                {c.old_text && <p className={c.action === "remove" ? "struck" : ""}>Current: {c.old_text}</p>}
-                {c.action !== "remove" && (
-                  <input
-                    value={v.new_text}
-                    disabled={!open}
-                    onChange={(e) => setEdit(c, { new_text: e.target.value })}
-                    aria-label="New requirement text"
-                  />
-                )}
-                <div className="reply">
-                  <select value={v.level} disabled={!open} onChange={(e) => setEdit(c, { level: e.target.value })}>
+                <p className="quote">&ldquo;{c.sentence}&rdquo;</p>
+                <div className="diff">
+                  {c.old_text && (
+                    <div className="diff-row">
+                      <span className="diff-label">Current</span>
+                      <div className={`diff-old ${c.action === "remove" ? "struck" : ""}`}>{c.old_text}</div>
+                    </div>
+                  )}
+                  {c.action !== "remove" && (
+                    <div className="diff-row">
+                      <span className="diff-label">New</span>
+                      <input
+                        value={v.new_text}
+                        disabled={!open}
+                        onChange={(e) => setEdit(c, { new_text: e.target.value })}
+                        aria-label="New requirement text"
+                      />
+                    </div>
+                  )}
+                </div>
+                <div className="card-foot">
+                  <select value={v.level} disabled={!open} onChange={(e) => setEdit(c, { level: e.target.value })} aria-label="Change level">
                     <option value="major">major</option>
                     <option value="minor">minor</option>
                     <option value="patch">patch</option>
@@ -186,6 +221,7 @@ export default function Changes({ projectId, onBack }) {
                   {open ? (
                     <>
                       <button
+                        className="btn btn-sm btn-primary"
                         disabled={busy}
                         onClick={() =>
                           run(() =>
@@ -199,12 +235,20 @@ export default function Changes({ projectId, onBack }) {
                       >
                         Approve
                       </button>
-                      <button disabled={busy} onClick={() => run(() => reviewChange(projectId, c.id, { action: "reject" }))}>
+                      <button
+                        className="btn btn-sm btn-danger"
+                        disabled={busy}
+                        onClick={() => run(() => reviewChange(projectId, c.id, { action: "reject" }))}
+                      >
                         Reject
                       </button>
                     </>
                   ) : (
-                    <button disabled={busy} onClick={() => run(() => reviewChange(projectId, c.id, { action: "reset" }))}>
+                    <button
+                      className="btn btn-sm btn-ghost"
+                      disabled={busy}
+                      onClick={() => run(() => reviewChange(projectId, c.id, { action: "reset" }))}
+                    >
                       Undo
                     </button>
                   )}
@@ -215,21 +259,29 @@ export default function Changes({ projectId, onBack }) {
         </section>
       )}
 
-      <section>
-        <h3>Version history</h3>
-        {view.history.map((h) => (
-          <div key={h.version} className="card">
-            <b>v{h.version}</b> &middot; {h.date} &middot; {h.bump} &middot; {h.count} requirements &middot;{" "}
-            {STATE[h.status] || h.status}
-            {h.changes.length > 0 && (
-              <ul>
-                {h.changes.map((c, i) => (
-                  <li key={i}>{c.action}: {c.text} ({c.source})</li>
-                ))}
-              </ul>
-            )}
-          </div>
-        ))}
+      <section className="section">
+        <div className="section-head"><h2 className="section-title">Version history</h2></div>
+        <div className="card">
+          <ul className="vtl">
+            {view.history.map((h) => (
+              <li key={h.version}>
+                <b>v{h.version}</b> <span className={`pill pill-${h.bump === "initial" ? "clean" : h.bump}`}>{h.bump}</span>
+                <div className="meta">
+                  {h.date} &middot; {h.count} requirements &middot; {STATE[h.status] || h.status}
+                </div>
+                {h.changes.length > 0 && (
+                  <ul>
+                    {h.changes.map((c, i) => (
+                      <li key={i}>
+                        {c.action}: {c.text} ({c.source})
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
       </section>
     </div>
   );
