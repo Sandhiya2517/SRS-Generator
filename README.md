@@ -596,6 +596,10 @@ Meeting transcripts and e-mails can contain personal or confidential information
 
 
 ---
+## License
+
+This project is licensed under the **MIT License**. See the [LICENSE](LICENSE) file for details.
+
 
 ## Articles and References
 
