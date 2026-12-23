@@ -128,9 +128,34 @@ python -m pip install -r requirements.txt
 
 ## System Architecture
 
-<img width="1931" height="1244" alt="image" src="https://github.com/user-attachments/assets/00d27a28-6cdc-47ce-9139-f57517a8f9ce" />
-<img width="1165" height="1000" alt="image" src="https://github.com/user-attachments/assets/5a8ad657-ec94-4f64-a76c-4f503db8cd43" />
+<img width="1931" height="1244" alt="image" src="https://github.com/user-attachments/assets/66b86317-f65d-488d-80b8-bf7f90b96144" />
 
+
+<details>
+<summary>Show the flow diagram</summary>
+
+```mermaid
+flowchart TD
+    A[BRD upload - PDF or DOCX] --> B[Extract text]
+    B --> C[Split into requirement sentences]
+    C --> D[Rule-based analyser]
+    D --> D1[Vague]
+    D --> D2[Incomplete]
+    D --> D3[Conflict]
+    D --> D4[Duplicate]
+    D --> D5[Missing topics]
+    D1 & D2 & D3 & D4 & D5 --> E[Clarification chat - max 6 questions]
+    E --> F[Reviewer: approve / edit / reject]
+    F --> G[SRS v1.0]
+    G --> H[PM verification]
+    H --> I[Teams .vtt or e-mail upload]
+    I --> J[Change extraction]
+    J --> K[Reviewer approves changes]
+    K --> L[Semantic version bump]
+    L --> M[Dashboard, timeline and DOCX export]
+```
+
+</details>
 
 ### Processing stages
 
@@ -192,8 +217,12 @@ SRS-Generator/
 │       ├── App.css
 │       └── index.css
 │
+├── reports/
+│   └── sample_run_results.csv   # Figures of the sample run
+│
 └── docs/
-    └── images/              # Screenshots used in this README
+    ├── make_graphs.py       # Draws the result graphs from the CSV
+    └── images/              # Screenshots and graphs used in this README
 ```
 
 The exact filenames may differ slightly depending on the final project version.
@@ -309,7 +338,7 @@ http://localhost:5173
 
 The uploaded BRD is split into requirement sentences. Each problem is shown with a colour: vague (amber), incomplete (red), conflict (purple) and duplicate (blue).
 
-<img width="1920" height="1875" alt="image" src="https://github.com/user-attachments/assets/d4c7710a-4356-4a6c-a9b2-5aac6e681327" />
+<img width="1920" height="1875" alt="image" src="https://github.com/user-attachments/assets/5005224c-4674-4a40-8f0a-acc45c71f16e" />
 
 
 Example result:
@@ -325,35 +354,35 @@ Example result:
 
 The assistant asks one focused question for each important problem and stops after six questions.
 
-<img width="1920" height="1230" alt="image" src="https://github.com/user-attachments/assets/b4c13f0f-3c5b-433a-8bf8-4f76f50e51eb" />
+<img width="1920" height="1230" alt="image" src="https://github.com/user-attachments/assets/a1e876ae-8a73-4790-a34c-a888f4854da7" />
 
 
 ### Output 3 — SRS draft
 
 Approved requirements are numbered and collected as SRS v1.0. The reviewer can approve, edit or reject each one.
 
-<img width="1920" height="1875" alt="image" src="https://github.com/user-attachments/assets/0a35282e-6cd9-4e73-8894-3c52956716f7" />
+<img width="1920" height="1875" alt="image" src="https://github.com/user-attachments/assets/82bd5007-16da-4835-bb55-f478f4b3b8ad" />
 
 
 ### Output 4 — Proposed changes
 
 A transcript or e-mail is read and each change sentence is linked to the requirement it affects, together with the source text.
 
-<img width="1920" height="1875" alt="image" src="https://github.com/user-attachments/assets/eee1cdcb-7ec2-4725-95bf-f87b02d55802" />
+<img width="1920" height="1875" alt="image" src="https://github.com/user-attachments/assets/94ddcbcf-d84e-44ff-992f-aac8c1797326" />
 
 
 ### Output 5 — Changes applied (v2.0)
 
 After approval the version is raised automatically. In the sample run, three approved changes took the SRS from **v1.0 to v2.0**.
 
-<img width="1920" height="1875" alt="image" src="https://github.com/user-attachments/assets/5349176c-c60f-4750-9ff0-c9cbe91c8e6e" />
+<img width="1920" height="1875" alt="image" src="https://github.com/user-attachments/assets/81df3675-c4e1-4827-b8cf-b5ccee320e3b" />
 
 
 ### Output 6 — Dashboard
 
 The dashboard summarises requirement counts, issues, quality score and the version timeline.
 
-<img width="1920" height="1875" alt="image" src="https://github.com/user-attachments/assets/6de5c2f0-8889-4bc9-a1ea-d02293e6cb4d" />
+<img width="1920" height="1875" alt="image" src="https://github.com/user-attachments/assets/7b8c84ce-98d6-497b-9f79-b988731b222b" />
 
 
 Example result:
@@ -364,9 +393,25 @@ Example result:
 
 ---
 
+## Result Graphs
+
+### Issues found in the sample BRD
+
+<img width="1050" height="540" alt="image" src="https://github.com/user-attachments/assets/32dcdbe5-8642-4456-af5f-2e6e545860a4" />
+
+
+### Flagged and clean requirements
+
+<img width="690" height="540" alt="image" src="https://github.com/user-attachments/assets/1865d884-949e-4c31-9328-a398d9367e47" />
+
+
+These figures are generated from `reports/sample_run_results.csv` rather than manually entered values.
+
+---
+
 ## Database Design
 
-<img width="2325" height="1814" alt="image" src="https://github.com/user-attachments/assets/abd92827-48ed-4fca-93c1-45bb59f85d81" />
+<img width="2325" height="1814" alt="image" src="https://github.com/user-attachments/assets/7271dd21-7331-4fd3-9605-b9488a526c55" />
 
 
 All data is stored in `backend/spectrail.db` (SQLite). Deleting this file, with the backend stopped, removes every saved project.
@@ -461,6 +506,32 @@ The generated SRS must be checked by a person before it is used as a contract or
 
 ---
 
+## Reproducibility
+
+To draw the result graphs again:
+
+```bash
+pip install matplotlib
+python docs/make_graphs.py
+```
+
+Expected output files:
+
+```text
+docs/images/result_issues_by_type.png
+docs/images/result_flagged_vs_clean.png
+```
+
+To repeat the sample run:
+
+1. Start a clean project with **New project**.
+2. Upload the sample BRD.
+3. Compare the counts on the analysis page with `reports/sample_run_results.csv`.
+
+To remove all saved data, stop the backend, delete `backend/spectrail.db` and clear the browser's local storage for `localhost:5173`.
+
+---
+
 ## Public Repository Checklist
 
 Before sharing this repository, confirm that it does not contain:
@@ -514,11 +585,15 @@ Meeting transcripts and e-mails can contain personal or confidential information
 ---
 
 ## Author
-```
-SANDHIYA MANI
-Register No. 212224220086
-Department of Information Technology, Saveetha Engineering College
-```
+
+**SANDHIYA MANI**
+
+- **Register No:** 212224220086
+- **Department:** BTech.Information Technology
+- **Institution:** Saveetha Engineering College
+- **Location:** Chennai, India
+- **Mail ID:** sandhiyamsandhiya2@gmail.com
+
 
 ---
 
@@ -526,6 +601,10 @@ Department of Information Technology, Saveetha Engineering College
 
 1. IEEE Std 830-1998, *IEEE Recommended Practice for Software Requirements Specifications*.
 2. ISO/IEC/IEEE 29148:2018, *Systems and software engineering — Life cycle processes — Requirements engineering*.
-3. T. Preston-Werner, *Semantic Versioning 2.0.0*, https://semver.org.
-4. FastAPI documentation, https://fastapi.tiangolo.com.
-5. React documentation, https://react.dev.
+3. K. E. Wiegers and J. Beatty, *Software Requirements*, 3rd ed. Microsoft Press, 2013.
+4. D. M. Berry, E. Kamsties and M. M. Krieger, "From contract drafting to software specification: Linguistic sources of ambiguity," Technical Report, University of Waterloo, 2003.
+5. D. Méndez Fernández et al., "Naming the pain in requirements engineering," *Empirical Software Engineering*, vol. 22, 2017.
+6. H. Femmer, D. Méndez Fernández, S. Wagner and S. Eder, "Rapid quality assurance with requirements smells," *Journal of Systems and Software*, vol. 123, 2017.
+7. T. Preston-Werner, *Semantic Versioning 2.0.0*, https://semver.org.
+8. FastAPI documentation, https://fastapi.tiangolo.com.
+9. React documentation, https://react.dev.
